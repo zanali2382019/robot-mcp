@@ -22,6 +22,7 @@ namespace RobotMCPBridge
         private IRobotApplication _app;
         private RobotCommandHandler _handler;
         private Control _uiControl;
+        private ChatForm _chatForm;
         private TcpListener _listener;
         private CancellationTokenSource _cts;
         private int _port = 8080;
@@ -60,13 +61,23 @@ namespace RobotMCPBridge
 
         public int InstallCommands(RobotCmdList cmd_list)
         {
-            cmd_list.New(1, "Robot MCP: Status");
+            cmd_list.New(1, "Robot MCP: AI Chat");
+            cmd_list.New(2, "Robot MCP: Status");
             return cmd_list.Count;
         }
 
         public void DoCommand(int cmd_id)
         {
             if (cmd_id == 1)
+            {
+                if (_chatForm == null || _chatForm.IsDisposed)
+                {
+                    _chatForm = new ChatForm(ExecuteOnRobotUiThread);
+                }
+                _chatForm.Show();
+                _chatForm.BringToFront();
+            }
+            else if (cmd_id == 2)
             {
                 string projName = "(No active project)";
                 string projType = "-";
@@ -91,6 +102,29 @@ namespace RobotMCPBridge
             }
         }
 
+        private object ExecuteOnRobotUiThread(string method, Dictionary<string, object> parameters)
+        {
+            if (_uiControl != null && !_uiControl.IsDisposed && _uiControl.InvokeRequired)
+            {
+                object result = null;
+                Exception uiException = null;
+                _uiControl.Invoke((Action)(() =>
+                {
+                    try
+                    {
+                        result = _handler.Execute(method, parameters);
+                    }
+                    catch (Exception ex)
+                    {
+                        uiException = ex;
+                    }
+                }));
+                if (uiException != null) throw uiException;
+                return result;
+            }
+            return _handler.Execute(method, parameters);
+        }
+
         public bool Disconnect()
         {
             try
@@ -102,6 +136,11 @@ namespace RobotMCPBridge
                 if (_listener != null)
                 {
                     _listener.Stop();
+                }
+                if (_chatForm != null && !_chatForm.IsDisposed)
+                {
+                    _chatForm.Dispose();
+                    _chatForm = null;
                 }
                 if (_uiControl != null)
                 {

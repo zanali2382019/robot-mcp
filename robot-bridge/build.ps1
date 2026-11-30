@@ -64,15 +64,21 @@ if (-not (Test-Path $csc)) {
 }
 
 $outDll = Join-Path $binDir "RobotMCPAddIn.dll"
-& $csc /nologo /target:library /platform:x64 /optimize+ `
-    "/out:$outDll" `
-    "/reference:$interopDest" `
-    "/reference:System.dll" `
-    "/reference:System.Core.dll" `
-    "/reference:System.Web.Extensions.dll" `
-    "/reference:System.Windows.Forms.dll" `
-    (Join-Path $scriptDir "RobotAddIn.cs") `
-    (Join-Path $scriptDir "RobotCommandHandler.cs")
+$cscArgs = @(
+    "/nologo", "/target:library", "/platform:x64", "/optimize+",
+    "/out:$outDll",
+    "/reference:$interopDest",
+    "/reference:System.dll",
+    "/reference:System.Core.dll",
+    "/reference:System.Drawing.dll",
+    "/reference:System.Web.Extensions.dll",
+    "/reference:System.Windows.Forms.dll",
+    (Join-Path $scriptDir "RobotAddIn.cs"),
+    (Join-Path $scriptDir "RobotCommandHandler.cs"),
+    (Join-Path $scriptDir "GeminiClient.cs"),
+    (Join-Path $scriptDir "ChatForm.cs")
+)
+& $csc @cscArgs
 
 if ($LASTEXITCODE -ne 0) {
     throw "Add-In compilation failed with exit code $LASTEXITCODE"
