@@ -30,12 +30,15 @@
 
 عند تنزيل المشروع على أي جهاز جديد:
 
-1. نزّل المشروع:
+1. افتح PowerShell في **المجلد الأب** الذي تريد وضع المشروع فيه (مثلاً `C:\MCP` — **لا تفتحه داخل مجلد `robot-mcp` مسبقاً حتى لا يتكرر المسار**):
    ```powershell
+   mkdir C:\MCP -Force
+   cd C:\MCP
    git clone https://github.com/zanali2382019/robot-mcp.git
    cd robot-mcp
    ```
-   *(أو فك ضغط ملف ZIP في أي مجلد مثل `C:\MCP\robot-mcp`).*
+   سينتج عن ذلك المسار الصحيح: `C:\MCP\robot-mcp`.
+   *(أما إذا كان المشروع موجوداً لديك مسبقاً على الجهاز، فلا تستخدم `git clone`؛ فقط ادخل إلى `C:\MCP\robot-mcp` ونفّذ `git pull` لجلب التحديثات، أو فك ضغط ملف ZIP في `C:\MCP\robot-mcp` عند التحميل اليدوي).*
 2. انقر نقراً مزدوجاً على الملف **`setup.bat`** في المجلد الرئيسي (أو شغّل `install.ps1` من PowerShell):
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\install.ps1
@@ -163,3 +166,4 @@
   تأكد من الضغط على **Yes** في نافذة موافقة UAC عند تشغيل `register-addin.ps1` أو `setup.bat`.
 - **عدم العثور على `Interop.RobotOM.dll` عند البناء:**
   تأكد من تثبيت Robot 2025، أو أضف مسار ملف `Interop.RobotOM.dll` يدوياً في `robot-bridge/build.ps1`.
+
