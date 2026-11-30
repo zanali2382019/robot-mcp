@@ -6,3 +6,4 @@ if %ERRORLEVEL% NEQ 0 (
     echo Setup failed with error code %ERRORLEVEL%.
 )
 pause
+

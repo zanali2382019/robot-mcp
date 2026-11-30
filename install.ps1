@@ -84,3 +84,4 @@ Write-Host ""
 Write-Host "Setup complete!" -ForegroundColor Green
 Write-Host "Next: Open Robot 2025 -> Add-Ins -> Add-Ins Manager -> load 'RobotMCP.AddIn' (once)." -ForegroundColor Cyan
 Write-Host "MCP Server path: $indexJs" -ForegroundColor Gray
+
