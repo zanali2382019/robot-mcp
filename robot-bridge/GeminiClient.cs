@@ -101,6 +101,10 @@ namespace RobotMCPBridge
                 { "role", "user" },
                 { "parts", new object[] { new Dictionary<string, object> { { "text", userText } } } }
             });
+            int historyRollbackIndex = _history.Count - 1;
+
+            try
+            {
 
             var toolsPayload = new object[]
             {
@@ -141,7 +145,7 @@ namespace RobotMCPBridge
                     { "tools", toolsPayload }
                 };
 
-                string responseJson = PostJson(url, settings.ApiKey.Trim(), Json.Serialize(body));
+                string responseJson = PostJsonWithRetry(url, settings.ApiKey.Trim(), Json.Serialize(body));
                 var resp = Json.Deserialize<Dictionary<string, object>>(responseJson);
 
                 if (resp == null || !resp.ContainsKey("candidates"))
@@ -243,6 +247,33 @@ namespace RobotMCPBridge
             }
 
             return "Reached maximum tool-calling steps.";
+            }
+            catch
+            {
+                if (_history.Count > historyRollbackIndex)
+                {
+                    _history.RemoveRange(historyRollbackIndex, _history.Count - historyRollbackIndex);
+                }
+                throw;
+            }
+        }
+
+        private static string PostJsonWithRetry(string url, string apiKey, string jsonBody)
+        {
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                try
+                {
+                    return PostJson(url, apiKey, jsonBody);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    bool isTransient = ex.Message.Contains("503") || ex.Message.Contains("UNAVAILABLE") || ex.Message.Contains("429");
+                    if (!isTransient || attempt == 2) throw;
+                    System.Threading.Thread.Sleep(2000 * (attempt + 1));
+                }
+            }
+            throw new InvalidOperationException("Gemini API request failed.");
         }
 
         private static string PostJson(string url, string apiKey, string jsonBody)
