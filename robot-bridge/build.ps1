@@ -75,7 +75,9 @@ $cscArgs = @(
     "/reference:System.Windows.Forms.dll",
     (Join-Path $scriptDir "RobotAddIn.cs"),
     (Join-Path $scriptDir "RobotCommandHandler.cs"),
+    (Join-Path $scriptDir "RobotToolCatalog.cs"),
     (Join-Path $scriptDir "GeminiClient.cs"),
+    (Join-Path $scriptDir "OpenAiCompatibleClient.cs"),
     (Join-Path $scriptDir "ChatForm.cs")
 )
 & $csc @cscArgs

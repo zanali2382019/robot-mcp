@@ -11,8 +11,10 @@ namespace RobotMCPBridge
     {
         private readonly Func<string, Dictionary<string, object>, object> _executeOnRobotUi;
         private readonly GeminiClient _gemini = new GeminiClient();
+        private readonly OpenAiCompatibleClient _openAi = new OpenAiCompatibleClient();
         private AiSettings _settings;
 
+        private ComboBox _providerBox;
         private ComboBox _modelBox;
         private Button _keyButton;
         private Button _clearButton;
@@ -22,6 +24,7 @@ namespace RobotMCPBridge
         private Button _sendButton;
         private Label _statusLabel;
         private bool _isBusy;
+        private bool _suppressProviderEvents;
 
         public ChatForm(Func<string, Dictionary<string, object>, object> executeOnRobotUi)
         {
@@ -32,56 +35,53 @@ namespace RobotMCPBridge
 
         private void InitializeUi()
         {
-            Text = "Robot 2025 AI Assistant (Gemini)";
-            Width = 480;
-            Height = 720;
-            MinimumSize = new Size(380, 500);
+            Text = "Robot 2025 AI Assistant";
+            Width = 540;
+            Height = 730;
+            MinimumSize = new Size(440, 500);
             StartPosition = FormStartPosition.Manual;
             TopMost = true;
 
             Rectangle screen = Screen.PrimaryScreen.WorkingArea;
             Location = new Point(screen.Right - Width - 16, screen.Top + 40);
-
-            Font uiFont = new Font("Segoe UI", 9.5f);
-            Font = uiFont;
+            Font = new Font("Segoe UI", 9.5f);
 
             var topPanel = new Panel
             {
                 Dock = DockStyle.Top,
                 Height = 46,
                 BackColor = Color.FromArgb(30, 41, 59),
-                Padding = new Padding(8, 8, 8, 8)
+                Padding = new Padding(8)
             };
 
-            var modelLabel = new Label
+            _providerBox = new ComboBox
             {
-                Text = "Model:",
-                ForeColor = Color.White,
-                AutoSize = true,
-                Location = new Point(8, 13)
+                Location = new Point(8, 10),
+                Width = 96,
+                DropDownStyle = ComboBoxStyle.DropDownList
             };
+            foreach (var p in ProviderRegistry.All)
+            {
+                _providerBox.Items.Add(p.Name);
+            }
+            _providerBox.SelectedItem = ProviderRegistry.Get(_settings.Provider).Name;
+            _providerBox.SelectedIndexChanged += (s, e) => OnProviderChanged();
 
             _modelBox = new ComboBox
             {
-                Location = new Point(58, 10),
-                Width = 175,
+                Location = new Point(110, 10),
+                Width = 205,
                 DropDownStyle = ComboBoxStyle.DropDown
             };
-            _modelBox.Items.AddRange(new object[]
-            {
-                "gemini-3.8-flash",
-                "gemini-3.7-flash",
-                "gemini-3.6-flash"
-            });
-            _modelBox.Text = _settings.Model;
+            PopulateModelsForCurrentProvider();
             _modelBox.SelectedIndexChanged += (s, e) => SaveModelSelection();
             _modelBox.Leave += (s, e) => SaveModelSelection();
 
             _keyButton = new Button
             {
                 Text = "API Key",
-                Location = new Point(242, 9),
-                Width = 72,
+                Location = new Point(322, 9),
+                Width = 68,
                 Height = 26,
                 BackColor = Color.FromArgb(59, 130, 246),
                 ForeColor = Color.White,
@@ -93,20 +93,15 @@ namespace RobotMCPBridge
             _clearButton = new Button
             {
                 Text = "Clear",
-                Location = new Point(320, 9),
-                Width = 60,
+                Location = new Point(396, 9),
+                Width = 56,
                 Height = 26,
                 BackColor = Color.FromArgb(71, 85, 105),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
             };
             _clearButton.FlatAppearance.BorderSize = 0;
-            _clearButton.Click += (s, e) =>
-            {
-                _gemini.ClearHistory();
-                _chatBox.Clear();
-                AppendBanner();
-            };
+            _clearButton.Click += (s, e) => ClearChat();
 
             _pinBox = new CheckBox
             {
@@ -114,11 +109,11 @@ namespace RobotMCPBridge
                 Checked = true,
                 ForeColor = Color.White,
                 AutoSize = true,
-                Location = new Point(390, 13)
+                Location = new Point(460, 13)
             };
             _pinBox.CheckedChanged += (s, e) => { TopMost = _pinBox.Checked; };
 
-            topPanel.Controls.Add(modelLabel);
+            topPanel.Controls.Add(_providerBox);
             topPanel.Controls.Add(_modelBox);
             topPanel.Controls.Add(_keyButton);
             topPanel.Controls.Add(_clearButton);
@@ -136,12 +131,10 @@ namespace RobotMCPBridge
             {
                 Dock = DockStyle.Top,
                 Height = 20,
-                Text = string.IsNullOrWhiteSpace(_settings.ApiKey)
-                    ? "Click 'API Key' to add your free Google AI Studio key."
-                    : "Ready (" + _settings.Model + ")",
                 ForeColor = Color.FromArgb(71, 85, 105),
                 Font = new Font("Segoe UI", 8.5f)
             };
+            UpdateStatusText();
 
             _inputBox = new TextBox
             {
@@ -207,34 +200,87 @@ namespace RobotMCPBridge
             AppendBanner();
         }
 
+        private void OnProviderChanged()
+        {
+            if (_suppressProviderEvents) return;
+            _settings.Provider = Convert.ToString(_providerBox.SelectedItem);
+            _settings.Save();
+            PopulateModelsForCurrentProvider();
+            UpdateStatusText();
+        }
+
+        private void PopulateModelsForCurrentProvider()
+        {
+            _suppressProviderEvents = true;
+            try
+            {
+                ProviderInfo p = ProviderRegistry.Get(_settings.Provider);
+                _modelBox.Items.Clear();
+                foreach (string m in p.Models)
+                {
+                    _modelBox.Items.Add(m);
+                }
+                if (!string.IsNullOrWhiteSpace(_settings.Model) && !_modelBox.Items.Contains(_settings.Model))
+                {
+                    _modelBox.Items.Add(_settings.Model);
+                }
+                _modelBox.Text = _settings.Model;
+            }
+            finally
+            {
+                _suppressProviderEvents = false;
+            }
+        }
+
+        private void ClearChat()
+        {
+            _gemini.ClearHistory();
+            _openAi.ClearHistory();
+            _chatBox.Clear();
+            AppendBanner();
+        }
+
         private void AppendBanner()
         {
             AppendColored("Robot 2025 AI Assistant\n", Color.FromArgb(30, 64, 175), true);
             AppendColored(
-                "Ask in Arabic or English to inspect, model, load, analyze, and read results in your active Robot 2025 project.\n" +
-                "------------------------------------------------------------\n",
+                "Providers: Gemini | Groq (Free/Fast) | OpenRouter (Claude/GPT/DeepSeek/Free) | DeepSeek | OpenAI | Ollama\n" +
+                "---------------------------------------------------------------------\n",
                 Color.Gray,
                 false);
         }
 
         private void SaveModelSelection()
         {
-            _settings.Model = _modelBox.Text.Trim();
-            _settings.Save();
-            if (!_isBusy)
+            if (_suppressProviderEvents) return;
+            if (!string.IsNullOrWhiteSpace(_modelBox.Text))
             {
-                _statusLabel.Text = string.IsNullOrWhiteSpace(_settings.ApiKey)
-                    ? "Click 'API Key' to add your free Google AI Studio key."
-                    : "Ready (" + _settings.Model + ")";
+                string m = _modelBox.Text.Trim();
+                _settings.Model = m;
+                if (!_modelBox.Items.Contains(m))
+                {
+                    _modelBox.Items.Add(m);
+                }
+                _settings.Save();
             }
+            if (!_isBusy) UpdateStatusText();
+        }
+
+        private void UpdateStatusText()
+        {
+            bool needsKey = !string.Equals(_settings.Provider, "Ollama", StringComparison.OrdinalIgnoreCase);
+            _statusLabel.Text = (needsKey && string.IsNullOrWhiteSpace(_settings.ApiKey))
+                ? "[" + _settings.Provider + "] Click 'API Key' to enter your key."
+                : "Ready (" + _settings.Provider + " / " + _settings.Model + ")";
         }
 
         private void PromptApiKey()
         {
+            ProviderInfo p = ProviderRegistry.Get(_settings.Provider);
             using (var dlg = new Form())
             {
-                dlg.Text = "Gemini API Settings";
-                dlg.Width = 440;
+                dlg.Text = p.Name + " API Settings";
+                dlg.Width = 450;
                 dlg.Height = 195;
                 dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
                 dlg.MaximizeBox = false;
@@ -244,23 +290,23 @@ namespace RobotMCPBridge
 
                 var lbl = new Label
                 {
-                    Text = "Paste your Google Gemini API Key (free at aistudio.google.com/apikey):",
+                    Text = "Paste your " + p.Name + " API Key:",
                     Location = new Point(14, 14),
                     AutoSize = true
                 };
 
                 var link = new LinkLabel
                 {
-                    Text = "Open Google AI Studio (Get Free API Key)",
+                    Text = "Get " + p.Name + " API Key (" + p.KeyUrl + ")",
                     Location = new Point(14, 36),
                     AutoSize = true
                 };
-                link.LinkClicked += (s, e) => Process.Start("https://aistudio.google.com/apikey");
+                link.LinkClicked += (s, e) => Process.Start(p.KeyUrl);
 
                 var txt = new TextBox
                 {
                     Location = new Point(14, 64),
-                    Width = 396,
+                    Width = 406,
                     Text = _settings.ApiKey ?? "",
                     UseSystemPasswordChar = true
                 };
@@ -269,14 +315,14 @@ namespace RobotMCPBridge
                 {
                     Text = "Save",
                     DialogResult = DialogResult.OK,
-                    Location = new Point(248, 104),
+                    Location = new Point(258, 104),
                     Width = 78
                 };
                 var cancelBtn = new Button
                 {
                     Text = "Cancel",
                     DialogResult = DialogResult.Cancel,
-                    Location = new Point(332, 104),
+                    Location = new Point(342, 104),
                     Width = 78
                 };
 
@@ -292,9 +338,7 @@ namespace RobotMCPBridge
                     _settings.ApiKey = txt.Text.Trim();
                     _settings.Model = _modelBox.Text.Trim();
                     _settings.Save();
-                    _statusLabel.Text = string.IsNullOrWhiteSpace(_settings.ApiKey)
-                        ? "API Key cleared."
-                        : "API Key saved (" + _settings.Model + ")";
+                    UpdateStatusText();
                 }
             }
         }
@@ -306,7 +350,8 @@ namespace RobotMCPBridge
             if (string.IsNullOrEmpty(text)) return;
 
             SaveModelSelection();
-            if (string.IsNullOrWhiteSpace(_settings.ApiKey))
+            bool needsKey = !string.Equals(_settings.Provider, "Ollama", StringComparison.OrdinalIgnoreCase);
+            if (needsKey && string.IsNullOrWhiteSpace(_settings.ApiKey))
             {
                 PromptApiKey();
                 if (string.IsNullOrWhiteSpace(_settings.ApiKey)) return;
@@ -316,17 +361,24 @@ namespace RobotMCPBridge
             AppendColored("\nYou:\n", Color.FromArgb(15, 118, 110), true);
             AppendColored(text + "\n", Color.Black, false);
 
-            SetBusy(true, "Thinking (" + _settings.Model + ")...");
+            SetBusy(true, "Thinking (" + _settings.Provider + " / " + _settings.Model + ")...");
 
             try
             {
-                string reply = await Task.Run(() => _gemini.SendMessage(
-                    text,
-                    _settings,
-                    _executeOnRobotUi,
-                    logMsg => SafeUi(() => AppendColored("  [Tool] " + logMsg + "\n", Color.FromArgb(100, 116, 139), false))));
+                string providerName = _settings.Provider;
+                string reply = await Task.Run(() =>
+                {
+                    Action<string> logger = logMsg => SafeUi(() =>
+                        AppendColored("  [Tool] " + logMsg + "\n", Color.FromArgb(100, 116, 139), false));
 
-                AppendColored("\nGemini:\n", Color.FromArgb(30, 64, 175), true);
+                    if (string.Equals(providerName, "Gemini", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return _gemini.SendMessage(text, _settings, _executeOnRobotUi, logger);
+                    }
+                    return _openAi.SendMessage(text, _settings, _executeOnRobotUi, logger);
+                });
+
+                AppendColored("\n" + providerName + ":\n", Color.FromArgb(30, 64, 175), true);
                 AppendColored(reply + "\n", Color.Black, false);
             }
             catch (Exception ex)
@@ -335,7 +387,8 @@ namespace RobotMCPBridge
             }
             finally
             {
-                SetBusy(false, "Ready (" + _settings.Model + ")");
+                SetBusy(false, "");
+                UpdateStatusText();
             }
         }
 
@@ -344,7 +397,11 @@ namespace RobotMCPBridge
             _isBusy = busy;
             _sendButton.Enabled = !busy;
             _inputBox.Enabled = !busy;
-            _statusLabel.Text = status;
+            _providerBox.Enabled = !busy;
+            if (!string.IsNullOrEmpty(status))
+            {
+                _statusLabel.Text = status;
+            }
         }
 
         private void SafeUi(Action action)
@@ -368,4 +425,3 @@ namespace RobotMCPBridge
         }
     }
 }
-
