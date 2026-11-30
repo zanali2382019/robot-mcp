@@ -67,9 +67,11 @@ Write-Host "[1/5] Node.js ready: $(& $nodeExe --version) ($nodeExe)" -Foreground
 
 # 2. Install & Build MCP Server
 $serverDir = Join-Path $rootDir "server"
+$tscBin = Join-Path $serverDir "node_modules\.bin\tsc.cmd"
+$rimrafBin = Join-Path $serverDir "node_modules\.bin\rimraf.cmd"
 Push-Location $serverDir
 try {
-    if (-not (Test-Path (Join-Path $serverDir "node_modules"))) {
+    if (-not ((Test-Path $tscBin) -and (Test-Path $rimrafBin))) {
         Write-Host "[2/5] Installing MCP server dependencies..." -ForegroundColor Yellow
         & $npmCmd install
         if ($LASTEXITCODE -ne 0) { throw "npm install failed." }
