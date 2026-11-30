@@ -49,6 +49,13 @@ namespace RobotMCPBridge
                     int.TryParse(envPort, out _port);
                 }
 
+                string trialReason;
+                if (TrialGuard.IsExpired(out trialReason))
+                {
+                    TrialGuard.ShowExpiredDialog();
+                    return true;
+                }
+
                 StartServer();
                 return true;
             }
@@ -61,6 +68,12 @@ namespace RobotMCPBridge
 
         public int InstallCommands(RobotCmdList cmd_list)
         {
+            string trialReason;
+            if (TrialGuard.IsExpired(out trialReason))
+            {
+                return cmd_list.Count;
+            }
+
             cmd_list.New(1, "Robot MCP: AI Chat");
             cmd_list.New(2, "Robot MCP: Status");
             return cmd_list.Count;
@@ -68,6 +81,13 @@ namespace RobotMCPBridge
 
         public void DoCommand(int cmd_id)
         {
+            string trialReason;
+            if (TrialGuard.IsExpired(out trialReason))
+            {
+                TrialGuard.ShowExpiredDialog();
+                return;
+            }
+
             if (cmd_id == 1)
             {
                 if (_chatForm == null || _chatForm.IsDisposed)

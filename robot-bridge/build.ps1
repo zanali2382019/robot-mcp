@@ -78,7 +78,8 @@ $cscArgs = @(
     (Join-Path $scriptDir "RobotToolCatalog.cs"),
     (Join-Path $scriptDir "GeminiClient.cs"),
     (Join-Path $scriptDir "OpenAiCompatibleClient.cs"),
-    (Join-Path $scriptDir "ChatForm.cs")
+    (Join-Path $scriptDir "ChatForm.cs"),
+    (Join-Path $scriptDir "TrialGuard.cs")
 )
 & $csc @cscArgs
 

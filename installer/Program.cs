@@ -350,6 +350,7 @@ namespace RobotMCPInstaller
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
                 AutoSize = true,
+                UseMnemonic = false,
                 Location = new Point(16, 12)
             };
 
@@ -359,6 +360,7 @@ namespace RobotMCPInstaller
                 ForeColor = Color.FromArgb(148, 163, 184),
                 Font = new Font("Segoe UI", 9f),
                 AutoSize = true,
+                UseMnemonic = false,
                 Location = new Point(16, 38)
             };
 
