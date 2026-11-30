@@ -1,11 +1,11 @@
 {
-    "name": "mcp-server-for-revit",
+    "name": "mcp-server-for-robot",
     "version": "1.0.0",
-    "description": "MCP server for interacting with Autodesk Revit through AI assistants like Claude",
+    "description": "MCP server for interacting with Autodesk Robot Structural Analysis 2025 through AI assistants",
     "main": "index.js",
     "type": "module",
     "bin": {
-        "mcp-server-for-revit": "./build/index.js"
+        "mcp-server-for-robot": "./build/index.js"
     },
     "engines": {
         "node": ">=20.0.0"

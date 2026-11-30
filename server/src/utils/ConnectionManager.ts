@@ -1,18 +1,75 @@
-import { RevitClientConnection } from "./SocketClient.js";
+import { spawn } from "child_process";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { RobotClientConnection } from "./SocketClient.js";
 
-// Mutex to serialize all Revit connections - prevents race conditions
-// when multiple requests are made in parallel
 let connectionMutex: Promise<void> = Promise.resolve();
+let bridgeSpawnAttempted = false;
 
-/**
- * 连接到Revit客户端并执行操作
- * @param operation 连接成功后要执行的操作函数
- * @returns 操作的结果
- */
-export async function withRevitConnection<T>(
-  operation: (client: RevitClientConnection) => Promise<T>
+function getBridgeExePath(): string {
+  const __filename = fileURLToPath(import.meta.url);
+  const __dirname = path.dirname(__filename);
+  return path.resolve(__dirname, "../../../robot-bridge/bin/RobotMCPBridge.exe");
+}
+
+function tryStartBridge(port: number): void {
+  if (bridgeSpawnAttempted) {
+    return;
+  }
+  bridgeSpawnAttempted = true;
+
+  const exePath = getBridgeExePath();
+  if (!fs.existsSync(exePath)) {
+    return;
+  }
+
+  try {
+    const child = spawn(exePath, ["--port", String(port)], {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    child.unref();
+  } catch (err) {
+    console.error("Failed to auto-launch RobotMCPBridge.exe:", err);
+  }
+}
+
+async function connectOnce(host: string, port: number): Promise<RobotClientConnection> {
+  const client = new RobotClientConnection(host, port);
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error(`Timed out connecting to RobotMCPBridge at ${host}:${port}`));
+    }, 3000);
+
+    const onConnect = () => {
+      cleanup();
+      resolve();
+    };
+
+    const onError = (err: Error) => {
+      cleanup();
+      reject(err);
+    };
+
+    const cleanup = () => {
+      clearTimeout(timer);
+      client.socket.removeListener("connect", onConnect);
+      client.socket.removeListener("error", onError);
+    };
+
+    client.socket.on("connect", onConnect);
+    client.socket.on("error", onError);
+    client.connect();
+  });
+  return client;
+}
+
+export async function withRobotConnection<T>(
+  operation: (client: RobotClientConnection) => Promise<T>
 ): Promise<T> {
-  // Wait for any pending connection to complete before starting a new one
   const previousMutex = connectionMutex;
   let releaseMutex: () => void;
   connectionMutex = new Promise<void>((resolve) => {
@@ -20,43 +77,25 @@ export async function withRevitConnection<T>(
   });
   await previousMutex;
 
-  const revitClient = new RevitClientConnection("localhost", 8080);
+  const host = process.env.ROBOT_MCP_HOST || "127.0.0.1";
+  const port = Number(process.env.ROBOT_MCP_PORT || "8080");
+
+  let client: RobotClientConnection | null = null;
 
   try {
-    // 连接到Revit客户端
-    if (!revitClient.isConnected) {
-      await new Promise<void>((resolve, reject) => {
-        const onConnect = () => {
-          revitClient.socket.removeListener("connect", onConnect);
-          revitClient.socket.removeListener("error", onError);
-          resolve();
-        };
-
-        const onError = (error: any) => {
-          revitClient.socket.removeListener("connect", onConnect);
-          revitClient.socket.removeListener("error", onError);
-          reject(new Error("connect to revit client failed"));
-        };
-
-        revitClient.socket.on("connect", onConnect);
-        revitClient.socket.on("error", onError);
-
-        revitClient.connect();
-
-        setTimeout(() => {
-          revitClient.socket.removeListener("connect", onConnect);
-          revitClient.socket.removeListener("error", onError);
-          reject(new Error("连接到Revit客户端失败"));
-        }, 5000);
-      });
+    try {
+      client = await connectOnce(host, port);
+    } catch {
+      tryStartBridge(port);
+      await new Promise((r) => setTimeout(r, 1000));
+      client = await connectOnce(host, port);
     }
 
-    // 执行操作
-    return await operation(revitClient);
+    return await operation(client);
   } finally {
-    // 断开连接
-    revitClient.disconnect();
-    // Release the mutex so the next request can proceed
+    if (client) {
+      client.disconnect();
+    }
     releaseMutex!();
   }
 }

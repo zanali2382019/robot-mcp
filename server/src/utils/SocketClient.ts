@@ -1,6 +1,6 @@
 import * as net from "net";
 
-export class RevitClientConnection {
+export class RobotClientConnection {
   host: string;
   port: number;
   socket: net.Socket;
@@ -21,11 +21,7 @@ export class RevitClientConnection {
     });
 
     this.socket.on("data", (data) => {
-      // 将接收到的数据添加到缓冲区
-      const dataString = data.toString();
-      this.buffer += dataString;
-
-      // 尝试解析完整的JSON响应
+      this.buffer += data.toString("utf8");
       this.processBuffer();
     });
 
@@ -34,20 +30,30 @@ export class RevitClientConnection {
     });
 
     this.socket.on("error", (error) => {
-      console.error("RevitClientConnection error:", error);
+      console.error("RobotClientConnection error:", error.message);
       this.isConnected = false;
     });
   }
 
   private processBuffer(): void {
-    try {
-      // 尝试解析JSON
-      const response = JSON.parse(this.buffer);
-      // 如果成功解析，处理响应并清空缓冲区
-      this.handleResponse(this.buffer);
-      this.buffer = "";
-    } catch (e) {
-      // 如果解析失败，可能是因为数据不完整，继续等待更多数据
+    let newlineIndex: number;
+    while ((newlineIndex = this.buffer.indexOf("\n")) !== -1) {
+      const line = this.buffer.slice(0, newlineIndex).trim();
+      this.buffer = this.buffer.slice(newlineIndex + 1);
+      if (line.length > 0) {
+        this.handleResponse(line);
+      }
+    }
+
+    const trimmed = this.buffer.trim();
+    if (trimmed.length > 0) {
+      try {
+        JSON.parse(trimmed);
+        this.handleResponse(trimmed);
+        this.buffer = "";
+      } catch {
+        // Wait for more bytes
+      }
     }
   }
 
@@ -60,7 +66,7 @@ export class RevitClientConnection {
       this.socket.connect(this.port, this.host);
       return true;
     } catch (error) {
-      console.error("Failed to connect:", error);
+      console.error("Failed to connect to RobotMCPBridge:", error);
       return false;
     }
   }
@@ -77,8 +83,7 @@ export class RevitClientConnection {
   private handleResponse(responseData: string): void {
     try {
       const response = JSON.parse(responseData);
-      // 从响应中获取ID
-      const requestId = response.id || "default";
+      const requestId = String(response.id || "default");
 
       const callback = this.responseCallbacks.get(requestId);
       if (callback) {
@@ -86,59 +91,55 @@ export class RevitClientConnection {
         this.responseCallbacks.delete(requestId);
       }
     } catch (error) {
-      console.error("Error parsing response:", error);
+      console.error("Error parsing RobotMCPBridge response:", error);
     }
   }
 
-  public sendCommand(command: string, params: any = {}): Promise<any> {
+  public sendCommand(command: string, params: Record<string, any> = {}): Promise<any> {
     return new Promise((resolve, reject) => {
       try {
         if (!this.isConnected) {
           this.connect();
         }
 
-        // 生成请求ID
         const requestId = this.generateRequestId();
-
-        // 创建符合JSON-RPC标准的请求对象
         const commandObj = {
           jsonrpc: "2.0",
           method: command,
-          params: params,
+          params,
           id: requestId,
         };
 
-        // 存储回调函数
+        const timeoutHandle = setTimeout(() => {
+          if (this.responseCallbacks.has(requestId)) {
+            this.responseCallbacks.delete(requestId);
+            reject(new Error(`Command timed out after 5 minutes: ${command}`));
+          }
+        }, 300000);
+
         this.responseCallbacks.set(requestId, (responseData) => {
+          clearTimeout(timeoutHandle);
           try {
             const response = JSON.parse(responseData);
             if (response.error) {
               reject(
-                new Error(response.error.message || "Unknown error from Revit")
+                new Error(response.error.message || "Unknown error from Robot 2025 Bridge")
               );
             } else {
               resolve(response.result);
             }
           } catch (error) {
-            if (error instanceof Error) {
-              reject(new Error(`Failed to parse response: ${error.message}`));
-            } else {
-              reject(new Error(`Failed to parse response: ${String(error)}`));
-            }
+            reject(
+              new Error(
+                `Failed to parse response: ${
+                  error instanceof Error ? error.message : String(error)
+                }`
+              )
+            );
           }
         });
 
-        // 发送命令
-        const commandString = JSON.stringify(commandObj);
-        this.socket.write(commandString);
-
-        // 设置超时
-        setTimeout(() => {
-          if (this.responseCallbacks.has(requestId)) {
-            this.responseCallbacks.delete(requestId);
-            reject(new Error(`Command timed out after 2 minutes: ${command}`));
-          }
-        }, 120000); // 2分钟超时
+        this.socket.write(JSON.stringify(commandObj) + "\n");
       } catch (error) {
         reject(error);
       }
