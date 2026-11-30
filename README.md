@@ -9,13 +9,21 @@ Connect AI assistants (Claude, Cursor, Antigravity, etc.) to **Autodesk Robot St
 
 If `RobotMCPBridge.exe` is not already running on `127.0.0.1:8080`, the MCP server automatically launches it in the background on first tool call.
 
-## Build
+## Quick Setup (1-Click on Windows)
 
-### 1. Build the Robot 2025 COM Bridge
+1. Ensure **Autodesk Robot Structural Analysis Professional 2025** and **Node.js 20+** are installed.
+2. Clone or download this repository, then double-click **`setup.bat`** (or run `powershell -ExecutionPolicy Bypass -File .\install.ps1`).
+   - It automatically installs & builds `server/`, auto-detects `Interop.RobotOM.dll`, builds `RobotMCPAddIn.dll`, registers `RobotMCP.AddIn` (with UAC prompt), and configures **Claude Desktop** & **Cursor** if installed.
+3. Open **Robot 2025** → **`Add-Ins`** → **`Add-Ins Manager...`** → load **`RobotMCP.AddIn`** (once).
+
+## Manual Build
+
+### 1. Build & Register the Robot 2025 Add-In & Bridge
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\robot-bridge\build.ps1
+powershell -ExecutionPolicy Bypass -File .\robot-bridge\register-addin.ps1
 ```
-Output: `robot-bridge\bin\RobotMCPBridge.exe` (with `Interop.RobotOM.dll`).
+Output: `robot-bridge\bin\RobotMCPAddIn.dll` and `robot-bridge\bin\RobotMCPBridge.exe` (with `Interop.RobotOM.dll`).
 
 ### 2. Build the MCP Server
 ```powershell
