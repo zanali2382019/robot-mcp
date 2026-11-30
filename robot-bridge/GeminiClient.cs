@@ -16,7 +16,7 @@ namespace RobotMCPBridge
         public AiSettings()
         {
             ApiKey = "";
-            Model = "gemini-2.5-flash";
+            Model = "gemini-3.8-flash";
         }
 
         private static string SettingsPath
@@ -67,7 +67,7 @@ namespace RobotMCPBridge
             string content = json.Serialize(new Dictionary<string, object>
             {
                 { "apiKey", ApiKey ?? "" },
-                { "model", string.IsNullOrWhiteSpace(Model) ? "gemini-2.5-flash" : Model.Trim() }
+                { "model", string.IsNullOrWhiteSpace(Model) ? "gemini-3.8-flash" : Model.Trim() }
             });
             File.WriteAllText(SettingsPath, content, Encoding.UTF8);
         }
@@ -129,7 +129,7 @@ namespace RobotMCPBridge
                 }
             };
 
-            string model = string.IsNullOrWhiteSpace(settings.Model) ? "gemini-2.5-flash" : settings.Model.Trim();
+            string model = string.IsNullOrWhiteSpace(settings.Model) ? "gemini-3.8-flash" : settings.Model.Trim();
             string url = "https://generativelanguage.googleapis.com/v1beta/models/" + Uri.EscapeDataString(model) + ":generateContent";
 
             for (int step = 0; step < 12; step++)
@@ -485,3 +485,4 @@ namespace RobotMCPBridge
         }
     }
 }
+
