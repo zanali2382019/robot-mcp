@@ -11,9 +11,9 @@ If `RobotMCPBridge.exe` is not already running on `127.0.0.1:8080`, the MCP serv
 
 ## Quick Setup (1-Click on Windows)
 
-1. Ensure **Autodesk Robot Structural Analysis Professional 2025** and **Node.js 20+** are installed.
+1. Ensure **Autodesk Robot Structural Analysis Professional 2025** is installed.
 2. Clone or download this repository, then double-click **`setup.bat`** (or run `powershell -ExecutionPolicy Bypass -File .\install.ps1`).
-   - It automatically installs & builds `server/`, auto-detects `Interop.RobotOM.dll`, builds `RobotMCPAddIn.dll`, registers `RobotMCP.AddIn` (with UAC prompt), and configures **Claude Desktop** & **Cursor** if installed.
+   - It automatically installs/downloads **Node.js** if missing, installs & builds `server/`, auto-detects `Interop.RobotOM.dll`, builds `RobotMCPAddIn.dll`, registers `RobotMCP.AddIn` (with UAC prompt), and configures **Claude Desktop** & **Cursor** if installed.
 3. Open **Robot 2025** → **`Add-Ins`** → **`Add-Ins Manager...`** → load **`RobotMCP.AddIn`** (once).
 
 ## Manual Build

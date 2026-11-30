@@ -19,7 +19,7 @@
 
 قبل البدء، تأكد من توفر التالي على نظام Windows (64-bit):
 1. **Autodesk Robot Structural Analysis Professional 2025** مثبت على الجهاز.
-2. **Node.js 20 أو أحدث** ([nodejs.org](https://nodejs.org/)).
+2. **Node.js 20 أو أحدث** *(اختياري — إذا لم يكن مثبتاً، يقوم `setup.bat` بتثبيته أو تنزيله تلقائياً)*.
 3. **Git** (اختياري؛ يمكنك تحميل المشروع كملف ZIP من GitHub إذا لم يكن Git مثبتاً).
 
 > **ملاحظة:** لا حاجة لتثبيت Visual Studio أو .NET SDK؛ لأن سكربت البناء يستخدم مترجم `.NET Framework 4.x` (`csc.exe` و`regasm.exe`) المدمج افتراضياً في Windows.
