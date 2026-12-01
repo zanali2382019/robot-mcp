@@ -994,57 +994,59 @@ namespace RobotMCPBridge
             }
         }
 
+        private static bool TryGetVal(Dictionary<string, object> d, string key, out object val)
+        {
+            val = null;
+            if (d == null || string.IsNullOrEmpty(key)) return false;
+            if (d.TryGetValue(key, out val) && val != null) return true;
+            foreach (var kv in d)
+            {
+                if (string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase) && kv.Value != null)
+                {
+                    val = kv.Value;
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private static string GetString(Dictionary<string, object> d, string key, string defVal)
         {
-            if (d != null && d.ContainsKey(key) && d[key] != null)
-            {
-                return Convert.ToString(d[key], CultureInfo.InvariantCulture);
-            }
-            return defVal;
+            object val;
+            return TryGetVal(d, key, out val) ? Convert.ToString(val, CultureInfo.InvariantCulture) : defVal;
         }
 
         private static int GetInt(Dictionary<string, object> d, string key, int defVal)
         {
-            if (d != null && d.ContainsKey(key) && d[key] != null)
-            {
-                return Convert.ToInt32(d[key], CultureInfo.InvariantCulture);
-            }
-            return defVal;
+            object val;
+            return TryGetVal(d, key, out val) ? Convert.ToInt32(val, CultureInfo.InvariantCulture) : defVal;
         }
 
         private static double GetDouble(Dictionary<string, object> d, string key, double defVal)
         {
-            if (d != null && d.ContainsKey(key) && d[key] != null)
-            {
-                return Convert.ToDouble(d[key], CultureInfo.InvariantCulture);
-            }
-            return defVal;
+            object val;
+            return TryGetVal(d, key, out val) ? Convert.ToDouble(val, CultureInfo.InvariantCulture) : defVal;
         }
 
         private static double? GetNullableDouble(Dictionary<string, object> d, string key)
         {
-            if (d != null && d.ContainsKey(key) && d[key] != null)
-            {
-                return Convert.ToDouble(d[key], CultureInfo.InvariantCulture);
-            }
-            return null;
+            object val;
+            return TryGetVal(d, key, out val) ? (double?)Convert.ToDouble(val, CultureInfo.InvariantCulture) : null;
         }
 
         private static bool GetBool(Dictionary<string, object> d, string key, bool defVal)
         {
-            if (d != null && d.ContainsKey(key) && d[key] != null)
-            {
-                return Convert.ToBoolean(d[key], CultureInfo.InvariantCulture);
-            }
-            return defVal;
+            object val;
+            return TryGetVal(d, key, out val) ? Convert.ToBoolean(val, CultureInfo.InvariantCulture) : defVal;
         }
 
         private static List<int> GetIntList(Dictionary<string, object> d, string key)
         {
             var result = new List<int>();
-            if (d != null && d.ContainsKey(key) && d[key] != null && !(d[key] is string))
+            object val;
+            if (TryGetVal(d, key, out val) && !(val is string))
             {
-                IEnumerable list = d[key] as IEnumerable;
+                IEnumerable list = val as IEnumerable;
                 if (list != null)
                 {
                     foreach (object item in list)
@@ -1062,9 +1064,10 @@ namespace RobotMCPBridge
         private static List<Dictionary<string, object>> GetDictList(Dictionary<string, object> d, string key)
         {
             var result = new List<Dictionary<string, object>>();
-            if (d != null && d.ContainsKey(key) && d[key] != null && !(d[key] is string))
+            object val;
+            if (TryGetVal(d, key, out val) && !(val is string))
             {
-                IEnumerable list = d[key] as IEnumerable;
+                IEnumerable list = val as IEnumerable;
                 if (list != null)
                 {
                     foreach (object item in list)
